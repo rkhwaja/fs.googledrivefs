@@ -26,13 +26,15 @@ _log = getLogger(__name__)
 _rootMetadata = {'id': 'root', 'mimeType': _folderMimeType}
 _ALL_FIELDS = 'id,mimeType,kind,name,createdTime,modifiedTime,size,permissions,appProperties,contentHints,md5Checksum'
 
+
 def _Escape(name):
 	name = name.replace('\\', '\\\\')
-	return name.replace("'", r"\'")
+	return name.replace("'", r'\'')
+
 
 def _InfoFromMetadata(metadata):
-	isRoot = (metadata == _rootMetadata)
-	isFolder = (metadata['mimeType'] == _folderMimeType)
+	isRoot = metadata == _rootMetadata
+	isFolder = metadata['mimeType'] == _folderMimeType
 	rfc3339 = '%Y-%m-%dT%H:%M:%S.%fZ'
 	permissions = metadata.get('permissions', None)
 	rawInfo = {
@@ -45,7 +47,7 @@ def _InfoFromMetadata(metadata):
 			'created': None if isRoot else datetime_to_epoch(datetime.strptime(metadata['createdTime'], rfc3339)),
 			'metadata_changed': None,  # not supported by Google Drive API
 			'modified': None if isRoot else datetime_to_epoch(datetime.strptime(metadata['modifiedTime'], rfc3339)),
-			'size': int(metadata['size']) if 'size' in metadata else None, # folders, native google documents etc have no size
+			'size': int(metadata['size']) if 'size' in metadata else None,  # folders, native google documents etc have no size
 			'type': ResourceType.directory if isFolder else ResourceType.file,
 		},
 		'sharing': {
@@ -67,10 +69,12 @@ def _InfoFromMetadata(metadata):
 	# there is also file-type-specific metadata like imageMediaMetadata
 	return Info(rawInfo)
 
+
 def _GenerateChildren(children, page):
 	if page:
-		return (_InfoFromMetadata(x) for x in children[page[0]:page[1]])
+		return (_InfoFromMetadata(x) for x in children[page[0] : page[1]])
 	return (_InfoFromMetadata(x) for x in children)
+
 
 # TODO - switch to MediaIoBaseUpload and use BytesIO
 class _UploadOnClose(RawWrapper):
@@ -87,14 +91,14 @@ class _UploadOnClose(RawWrapper):
 		close(fileHandle)
 		_log.debug(f'self.localPath: {self.localPath}')
 
-		if (self.parsedMode.reading or self.parsedMode.appending) and not self.parsedMode.truncate and  self.thisMetadata is not None:
+		if (self.parsedMode.reading or self.parsedMode.appending) and not self.parsedMode.truncate and self.thisMetadata is not None:
 			with open(self.localPath, 'wb') as f:
-				self.fs._download_to_file(path, self.thisMetadata, f, DEFAULT_CHUNK_SIZE) # noqa: SLF001
+				self.fs._download_to_file(path, self.thisMetadata, f, DEFAULT_CHUNK_SIZE)  # noqa: SLF001
 		platformMode = self.parsedMode.to_platform()
-		platformMode += ('b' if 'b' not in platformMode else '')
+		platformMode += 'b' if 'b' not in platformMode else ''
 		platformMode = platformMode.replace('x', 'a')
 		# transferring ownership of this open file handle to RawWrapper
-		super().__init__(f=open(self.localPath, mode=platformMode)) # noqa: SIM115
+		super().__init__(f=open(self.localPath, mode=platformMode))  # noqa: SIM115
 		if self.parsedMode.appending:
 			# seek to the end
 			self.seek(0, SEEK_END)
@@ -106,11 +110,9 @@ class _UploadOnClose(RawWrapper):
 			now = datetime.now(tz=UTC).replace(microsecond=0, tzinfo=None).isoformat() + 'Z'
 			uploadMetadata = {'modifiedTime': now}
 			if self.thisMetadata is None:
-				uploadMetadata.update(
-					{'name': basename(self.path), 'parents': [self.parentMetadata['id']], 'createdTime': now})
+				uploadMetadata.update({'name': basename(self.path), 'parents': [self.parentMetadata['id']], 'createdTime': now})
 				if 'createdDateTime' in self.options:
-					uploadMetadata.update(
-						{'createdTime': self.options['createdDateTime'].replace(microsecond=0).isoformat() + 'Z'})
+					uploadMetadata.update({'createdTime': self.options['createdDateTime'].replace(microsecond=0).isoformat() + 'Z'})
 				if 'mimetype' in self.options:
 					uploadMetadata.update({'mimeType': self.options['mimetype']})
 
@@ -122,18 +124,26 @@ class _UploadOnClose(RawWrapper):
 				upload = MediaFileUpload(self.localPath, resumable=True)
 				if self.thisMetadata is None:
 					_log.debug('Creating new file')
-					request = self.fs.google_resource().files().create(
-						body=uploadMetadata,
-						media_body=upload,
-						**self.fs._file_kwargs,  # noqa: SLF001
+					request = (
+						self.fs.google_resource()
+						.files()
+						.create(
+							body=uploadMetadata,
+							media_body=upload,
+							**self.fs._file_kwargs,  # noqa: SLF001
+						)
 					)
 				else:
 					_log.debug('Updating existing file')
-					request = self.fs.google_resource().files().update(
-						fileId=self.thisMetadata['id'],
-						body={},
-						media_body=upload,
-						**self.fs._file_kwargs,  # noqa: SLF001
+					request = (
+						self.fs.google_resource()
+						.files()
+						.update(
+							fileId=self.thisMetadata['id'],
+							body={},
+							media_body=upload,
+							**self.fs._file_kwargs,  # noqa: SLF001
+						)
 					)
 
 				response = None
@@ -141,22 +151,33 @@ class _UploadOnClose(RawWrapper):
 					status, response = request.next_chunk()
 					_log.debug(f'{status}: {response}')
 			elif self.thisMetadata is None:
-					createdFile = self.fs.google_resource().files().create(
+				createdFile = (
+					self.fs.google_resource()
+					.files()
+					.create(
 						body=uploadMetadata,
 						**self.fs._file_kwargs,  # noqa: SLF001
-					).execute(num_retries=self.fs.retryCount)
-					_log.debug(f'Created empty file: {createdFile}')
+					)
+					.execute(num_retries=self.fs.retryCount)
+				)
+				_log.debug(f'Created empty file: {createdFile}')
 			else:
 				fh = BytesIO(b'')
 				media = MediaIoBaseUpload(fh, mimetype='application/octet-stream', chunksize=-1, resumable=False)
-				updatedFile = self.fs.google_resource().files().update(
-					fileId=self.thisMetadata['id'],
-					body={},
-					media_body=media,
-					**self.fs._file_kwargs,  # noqa: SLF001
-				).execute(num_retries=self.fs.retryCount)
+				updatedFile = (
+					self.fs.google_resource()
+					.files()
+					.update(
+						fileId=self.thisMetadata['id'],
+						body={},
+						media_body=media,
+						**self.fs._file_kwargs,  # noqa: SLF001
+					)
+					.execute(num_retries=self.fs.retryCount)
+				)
 				_log.debug(f'Updated file to empty: {updatedFile}')
 		remove(self.localPath)
+
 
 class SubGoogleDriveFS(SubFS):
 	def __repr__(self):
@@ -170,9 +191,10 @@ class SubGoogleDriveFS(SubFS):
 		fs, targetPathDelegate = self.delegate_path(target_path)
 		fs.add_shortcut(shortcutPathDelegate, targetPathDelegate)
 
-	def watch(self, path, notification_address, expiration=None, id=None, token=None): # noqa: A002
+	def watch(self, path, notification_address, expiration=None, id=None, token=None):  # noqa: A002
 		fs, delegatePath = self.delegate_path(path)
 		fs.watch(delegatePath, notification_address, expiration, id, token)
+
 
 class GoogleDriveFS(FS):
 	subfs_class = SubGoogleDriveFS
@@ -206,7 +228,7 @@ class GoogleDriveFS(FS):
 			self._file_kwargs = {}
 
 		_meta = self._meta = {
-			'case_insensitive': True, # it will even let you have 2 identical filenames in the same directory! But the search is case-insensitive
+			'case_insensitive': True,  # it will even let you have 2 identical filenames in the same directory! But the search is case-insensitive
 			'invalid_path_chars': ':\0',  # not sure what else
 			'max_path_length': None,  # don't know what the limit is
 			'max_sys_path_length': None,  # there's no syspath
@@ -228,7 +250,7 @@ class GoogleDriveFS(FS):
 			rawResults = self._fileQuery(condition())
 		return (_InfoFromMetadata(x) for x in rawResults)
 
-	def watch(self, path, notification_address, id, expiration=None, token=None): # noqa: A002
+	def watch(self, path, notification_address, id, expiration=None, token=None):  # noqa: A002
 		path = self.validatepath(path)
 		metadataByPath = self._itemsFromPath(path)
 		if path not in metadataByPath:
@@ -243,7 +265,7 @@ class GoogleDriveFS(FS):
 			'id': id,
 		}
 		if expiration is not None:
-			body['expiration'] = int(expiration.timestamp() * 1000) # convert to ms
+			body['expiration'] = int(expiration.timestamp() * 1000)  # convert to ms
 		if token is not None:
 			body['token'] = token
 		_log.debug(f'request body: {body}')
@@ -252,19 +274,27 @@ class GoogleDriveFS(FS):
 
 	def _fileQuery(self, query):
 		allFields = f'nextPageToken,files({_ALL_FIELDS})'
-		response = self._drive.files().list(
-			q=query,
-			fields=allFields,
-			**self._file_list_kwargs,
-		).execute(num_retries=self.retryCount)
-		result = response['files']
-		while 'nextPageToken' in response:
-			response = self._drive.files().list(
+		response = (
+			self._drive.files()
+			.list(
 				q=query,
 				fields=allFields,
-				pageToken=response['nextPageToken'],
 				**self._file_list_kwargs,
-			).execute(num_retries=self.retryCount)
+			)
+			.execute(num_retries=self.retryCount)
+		)
+		result = response['files']
+		while 'nextPageToken' in response:
+			response = (
+				self._drive.files()
+				.list(
+					q=query,
+					fields=allFields,
+					pageToken=response['nextPageToken'],
+					**self._file_list_kwargs,
+				)
+				.execute(num_retries=self.retryCount)
+			)
 			result.extend(response['files'])
 		return result
 
@@ -293,11 +323,15 @@ class GoogleDriveFS(FS):
 		if self.rootId is not None:
 			# if we have been given a `rootId` then get the info for this directory and set it as
 			# the root directory's metadata.
-			rootMetadata = self._drive.files().get(
-				fileId=self.rootId,
-				fields=_ALL_FIELDS,
-				**self._file_kwargs,
-			).execute()
+			rootMetadata = (
+				self._drive.files()
+				.get(
+					fileId=self.rootId,
+					fields=_ALL_FIELDS,
+					**self._file_kwargs,
+				)
+				.execute()
+			)
 			if rootMetadata is None:
 				return pathIdMap
 			pathIdMap['/'] = rootMetadata
@@ -658,8 +692,12 @@ class GoogleDriveFS(FS):
 				'enforceSingleParent': True,
 			}
 
-			_ = self._drive.files().create(
-				body=metadata,
-				fields='id',
-				**self._file_kwargs,
-			).execute(num_retries=self.retryCount)
+			_ = (
+				self._drive.files()
+				.create(
+					body=metadata,
+					fields='id',
+					**self._file_kwargs,
+				)
+				.execute(num_retries=self.retryCount)
+			)
