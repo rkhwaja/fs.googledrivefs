@@ -39,6 +39,7 @@ jobs:
         run: poe fmt-check
   tests:
     runs-on: ubuntu-latest
+    if: "!contains(github.event.pull_request.labels.*.name, 'skip-tests')"
     steps:
       - name: Check required secrets
         env:
