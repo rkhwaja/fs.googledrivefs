@@ -24,6 +24,7 @@ from pytest_localserver.http import WSGIServer
 
 _safeDirForTests = '/test-googledrivefs'
 
+
 def CredentialsDict():
 	if 'GOOGLEDRIVEFS_TEST_TOKEN_READ_ONLY' in environ:
 		return loads(environ['GOOGLEDRIVEFS_TEST_TOKEN_READ_ONLY'])
@@ -32,14 +33,17 @@ def CredentialsDict():
 			return load(f)
 	return None
 
+
 def FullFS():
 	credentialsDict = CredentialsDict()
 	if credentialsDict:
-		credentials = Credentials(credentialsDict['access_token'],
+		credentials = Credentials(
+			credentialsDict['access_token'],
 			refresh_token=credentialsDict['refresh_token'],
-			token_uri='https://www.googleapis.com/oauth2/v4/token', # noqa: S106
+			token_uri='https://www.googleapis.com/oauth2/v4/token',  # noqa: S106
 			client_id=environ['GOOGLEDRIVEFS_TEST_CLIENT_ID'],
-			client_secret=environ['GOOGLEDRIVEFS_TEST_CLIENT_SECRET'])
+			client_secret=environ['GOOGLEDRIVEFS_TEST_CLIENT_SECRET'],
+		)
 	else:
 		credentials, _ = default()
 
@@ -48,6 +52,7 @@ def FullFS():
 		rootId=environ.get('GOOGLEDRIVEFS_TEST_ROOT_ID'),
 		driveId=environ.get('GOOGLEDRIVEFS_TEST_DRIVE_ID'),
 	)
+
 
 class simple_app:
 	def __init__(self):
@@ -70,6 +75,7 @@ class simple_app:
 		self.notified = True
 		return ''
 
+
 @fixture(scope='class')
 def testserver(request):
 	server = WSGIServer(application=simple_app())
@@ -78,14 +84,16 @@ def testserver(request):
 	yield server
 	server.stop()
 
+
 class PyFsCompatLayer:
-    """PyFilesystem2 Python 3.12 compatibility layer.
+	"""PyFilesystem2 Python 3.12 compatibility layer.
 
-    Adds a workaround for PyFilesystem2#568:
-    https://github.com/PyFilesystem/pyfilesystem2/issues/568
-    """
+	Adds a workaround for PyFilesystem2#568:
+	https://github.com/PyFilesystem/pyfilesystem2/issues/568
+	"""
 
-    assertRaisesRegexp = TestCase.assertRaisesRegex
+	assertRaisesRegexp = TestCase.assertRaisesRegex
+
 
 class TestGoogleDriveFS(FSTestCases, TestCase, PyFsCompatLayer):
 	def make_fs(self):
@@ -127,7 +135,7 @@ class TestGoogleDriveFS(FSTestCases, TestCase, PyFsCompatLayer):
 
 	def test_hashes(self):
 		self.fs.writebytes('file', b'xxxx')
-		expectedHash = md5(b'xxxx').hexdigest() # noqa: S324
+		expectedHash = md5(b'xxxx').hexdigest()  # noqa: S324
 		info_ = self.fs.getinfo('file', 'hashes')
 		remoteHash = info_.get('hashes', 'MD5', None)
 		assert expectedHash == remoteHash
@@ -209,9 +217,11 @@ class TestGoogleDriveFS(FSTestCases, TestCase, PyFsCompatLayer):
 			with ZipFile(f) as zipfile:
 				assert '[Content_Types].xml' in zipfile.namelist()
 
+
 def test_root():
 	fullFS = FullFS()
 	fullFS.listdir('/')
+
 
 def test_search():
 	fullFS = FullFS()
@@ -239,6 +249,7 @@ def test_search():
 
 	fullFS.removetree(directory)
 
+
 def test_makedirs_from_root():
 	fullFS = FullFS()
 
@@ -256,12 +267,14 @@ def test_makedirs_from_root():
 	fullFS.makedirs(f'{parentDir}/subdir')
 	fullFS.removetree(parentDir)
 
+
 def test_write_file_to_root():
 	filename = f'testgoogledrivefs_{uuid4()}'
 	fs = FullFS()
 	fs.writebytes(filename, b'')
 	assert fs.exists(filename)
 	fs.remove(filename)
+
 
 @skipUnless('GOOGLEDRIVEFS_TEST_CLIENT_ID' in environ, 'client id and secret required')
 def test_opener():
@@ -275,12 +288,13 @@ def test_opener():
 	# Without the initial "/" character, it should still be assumed to relative to the root
 	fs = open_fs(f'googledrive://test-googledrivefs?access_token={access_token}&refresh_token={refresh_token}&client_id={client_id}&client_secret={client_secret}')
 	assert isinstance(fs, SubGoogleDriveFS), str(fs)
-	assert fs._sub_dir == '/test-googledrivefs' # noqa: SLF001
+	assert fs._sub_dir == '/test-googledrivefs'  # noqa: SLF001
 
 	# It should still accept the initial "/" character
 	fs = open_fs(f'googledrive:///test-googledrivefs?access_token={access_token}&refresh_token={refresh_token}&client_id={client_id}&client_secret={client_secret}')
 	assert isinstance(fs, SubGoogleDriveFS), str(fs)
-	assert fs._sub_dir == '/test-googledrivefs' # noqa: SLF001
+	assert fs._sub_dir == '/test-googledrivefs'  # noqa: SLF001
+
 
 @skipUnless('GOOGLEDRIVEFS_TEST_ROOT_ID' in environ, 'root id required')
 def test_opener_with_root_id():
@@ -294,9 +308,9 @@ def test_opener_with_root_id():
 	# Without the initial "/" character, it should still be assumed to relative to the root
 	fs = open_fs(f'googledrive://test-googledrivefs?{query}')
 	assert isinstance(fs, SubGoogleDriveFS), str(fs)
-	assert fs._sub_dir == '/test-googledrivefs' # noqa: SLF001
+	assert fs._sub_dir == '/test-googledrivefs'  # noqa: SLF001
 
 	# It should still accept the initial "/" character
 	fs = open_fs(f'googledrive:///test-googledrivefs?{query}')
 	assert isinstance(fs, SubGoogleDriveFS), str(fs)
-	assert fs._sub_dir == '/test-googledrivefs' # noqa: SLF001
+	assert fs._sub_dir == '/test-googledrivefs'  # noqa: SLF001

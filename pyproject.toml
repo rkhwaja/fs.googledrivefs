@@ -41,6 +41,9 @@ packages = ["fs"]
 
 [tool.poe.tasks]
 audit = "pysentry-rs ."
+check = ["lint", "fmt-check"]
+fmt = "ruff format fs tests"
+fmt-check = "ruff format --check fs tests"
 lint = "ruff check fs/googledrivefs/ tests/"
 
 [tool.poe.tasks.test]
@@ -84,7 +87,10 @@ lint.select = ["ALL"]
 
 [tool.ruff.lint.flake8-quotes]
 inline-quotes = "single"
-multiline-quotes = "single"
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "tab"
 
 [dependency-groups]
 dev = [

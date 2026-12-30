@@ -6,6 +6,7 @@ from os import environ
 from pyperclip import copy
 from requests_oauthlib import OAuth2Session
 
+
 class TokenStorageFile:
 	"""Stores the API tokens as a file"""
 
@@ -25,17 +26,18 @@ class TokenStorageFile:
 		except FileNotFoundError:
 			return None
 
+
 def Authorize(clientId, clientSecret, tokenStoragePath):
 	tokenStorage = TokenStorageFile(tokenStoragePath)
 	authorizationBaseUrl = 'https://accounts.google.com/o/oauth2/v2/auth'
 	_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 	session = OAuth2Session(client_id=clientId, scope=_SCOPE, redirect_uri='https://localhost')
 	authorizationUrl, _ = session.authorization_url(authorizationBaseUrl, access_type='offline', prompt='consent')
-	print(f'Go to the following URL and authorize the app: {authorizationUrl}') # noqa: T201
+	print(f'Go to the following URL and authorize the app: {authorizationUrl}')  # noqa: T201
 
 	try:
 		copy(authorizationUrl)
-		print('URL copied to clipboard') # noqa: T201
+		print('URL copied to clipboard')  # noqa: T201
 	except ImportError:
 		pass
 
@@ -46,6 +48,7 @@ def Authorize(clientId, clientSecret, tokenStoragePath):
 	token = session.fetch_token(tokenUrl, client_secret=clientSecret, authorization_response=redirectResponse, token_updater=tokenStorage.Save)
 	tokenStorage.Save(token)
 	return token
+
 
 if __name__ == '__main__':
 	Authorize(environ['GOOGLEDRIVEFS_TEST_CLIENT_ID'], environ['GOOGLEDRIVEFS_TEST_CLIENT_SECRET'], environ['GOOGLEDRIVEFS_TEST_CREDENTIALS_PATH'])
